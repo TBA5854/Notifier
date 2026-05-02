@@ -71,17 +71,35 @@ class JobNotificationManager @Inject constructor(
             .setContentIntent(detailPendingIntent(job.jobId))
             .setOnlyAlertOnce(true)
 
+        val kvData = job.data.filterIsInstance<KvComponent>().firstOrNull()?.data
+        val epoch = kvData?.get("epoch")?.content?.toIntOrNull()
+        val total = kvData?.get("total_epochs")?.content?.toIntOrNull()
+
         if (job.type == JobType.progress) {
-            val kvData = job.data.filterIsInstance<KvComponent>().firstOrNull()?.data
-            val epoch = kvData?.get("epoch")?.content?.toIntOrNull()
-            val total = kvData?.get("total_epochs")?.content?.toIntOrNull()
-            android.util.Log.d("Notif", "  progress epoch=$epoch total=$total kvKeys=${kvData?.keys}")
             if (epoch != null && total != null) {
                 builder.setProgress(total, epoch, false)
             } else {
                 builder.setProgress(0, 0, true)
             }
         }
+
+        // Expanded: body + all KV pairs line by line
+        val expandedLines = buildString {
+            append(notif.body)
+            if (!kvData.isNullOrEmpty()) {
+                append("\n\n")
+                kvData.entries.take(8).forEach { (k, v) ->
+                    append("$k  ${v.content}\n")
+                }
+            }
+        }.trimEnd()
+
+        builder.setStyle(
+            NotificationCompat.BigTextStyle()
+                .bigText(expandedLines)
+                .setBigContentTitle(notif.title)
+                .setSummaryText(job.name)
+        )
 
         manager.notify(job.jobId, job.jobId.hashCode(), builder.build())
     }

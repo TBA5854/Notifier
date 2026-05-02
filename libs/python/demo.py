@@ -104,7 +104,8 @@ for epoch in range(1, total_epochs + 1):
     )
     print(f"  epoch {epoch}/{total_epochs}  loss={loss}  f1={f1}  pushed={ok}")
     time.sleep(0.1)
-    raise Exception("Demo complete — round-trip verify successful!")
+    if epoch==2:
+        raise Exception("Demo complete — round-trip verify successful!")
 
 
 # ── finished ─────────────────────────────────────────────────────────────────
