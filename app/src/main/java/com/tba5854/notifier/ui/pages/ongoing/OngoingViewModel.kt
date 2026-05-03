@@ -36,6 +36,7 @@ data class OngoingUiState(
 
 sealed class OngoingIntent : MviIntent {
     object Refresh : OngoingIntent()
+    object DismissError : OngoingIntent()
 }
 
 sealed class OngoingSideEffect : MviSideEffect {
@@ -64,6 +65,7 @@ class OngoingViewModel @Inject constructor(
                 pollerJob?.cancel()
                 launchForegroundPoller()
             }
+            is OngoingIntent.DismissError -> setState { copy(error = null) }
         }
     }
 
@@ -105,6 +107,7 @@ class OngoingViewModel @Inject constructor(
                         ?: 60
                     delay(minInterval.seconds)
                 } catch (e: Exception) {
+                    if (e is kotlinx.coroutines.CancellationException) throw e
                     setState { copy(error = e.message) }
                     delay(30.seconds)
                 }
@@ -123,7 +126,12 @@ class OngoingViewModel @Inject constructor(
         type = runCatching { JobType.valueOf(type) }.getOrDefault(JobType.progress),
         pollTime = pollTime,
         notif = notifJson?.let { runCatching { json.decodeFromString<NotifPayload>(it) }.getOrNull() },
-        data = runCatching { json.decodeFromString<List<SduiComponent>>(dataJson) }.getOrDefault(emptyList())
+        data = runCatching {
+            json.decodeFromString<List<com.tba5854.notifier.models.sdui.SduiComponentDto>>(dataJson)
+                .mapNotNull { it.toSdui() }
+        }.onFailure { e ->
+            android.util.Log.e("OngoingViewModel", "Failed to decode SDUI components: ${e.message}", e)
+        }.getOrDefault(emptyList())
     )
 
     private fun JobDto.toDomain() = TrainingJob(
@@ -157,28 +165,28 @@ class OngoingViewModel @Inject constructor(
         return when (type) {
             "kv" -> {
                 val map = runCatching {
-                    json.decodeFromJsonElement<Map<String, kotlinx.serialization.json.JsonPrimitive>>(data)
+                    json.decodeFromString<Map<String, kotlinx.serialization.json.JsonPrimitive>>(data.toString())
                 }.getOrNull() ?: return null
                 com.tba5854.notifier.models.sdui.KvComponent(title = title, style = style,
                     collapsible = collapsible, collapsedByDefault = collapsedByDefault, data = map)
             }
             "table" -> {
                 val rows = runCatching {
-                    json.decodeFromJsonElement<List<Map<String, kotlinx.serialization.json.JsonPrimitive>>>(data)
+                    json.decodeFromString<List<Map<String, kotlinx.serialization.json.JsonPrimitive>>>(data.toString())
                 }.getOrNull() ?: return null
                 com.tba5854.notifier.models.sdui.TableComponent(title = title, style = style,
                     collapsible = collapsible, collapsedByDefault = collapsedByDefault, data = rows)
             }
             "markdown" -> {
                 val content = runCatching {
-                    json.decodeFromJsonElement<String>(data)
+                    json.decodeFromString<String>(data.toString())
                 }.getOrNull() ?: return null
                 com.tba5854.notifier.models.sdui.MarkdownComponent(title = title, style = style,
                     collapsible = collapsible, collapsedByDefault = collapsedByDefault, data = content)
             }
             "plot" -> {
                 val plotData = runCatching {
-                    json.decodeFromJsonElement<com.tba5854.notifier.models.sdui.PlotData>(data)
+                    json.decodeFromString<com.tba5854.notifier.models.sdui.PlotData>(data.toString())
                 }.getOrNull() ?: return null
                 com.tba5854.notifier.models.sdui.PlotComponent(title = title, style = style,
                     collapsible = collapsible, collapsedByDefault = collapsedByDefault, data = plotData)

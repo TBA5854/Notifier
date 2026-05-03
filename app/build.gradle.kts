@@ -13,6 +13,14 @@ androidComponents {}
 
 @Suppress("UnstableApiUsage")
 android {
+    signingConfigs {
+        create("main") {
+            storeFile = file("/home/tba/keys/tba_release.keystore")
+            storePassword = "adhavanpappu5854"
+            keyAlias = "r"
+            keyPassword = "adhavanpappu5854"
+        }
+    }
     namespace = "com.tba5854.notifier"
     compileSdk = 36
 
@@ -33,6 +41,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            signingConfig = signingConfigs.getByName("main")
         }
     }
     compileOptions {
@@ -55,11 +64,17 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(platform(libs.androidx.compose.bom))
+    implementation("androidx.compose.material3:material3:1.5.0-alpha01")
+    // implementation("androidx.compose.material3:material3-expressive")
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.ui.tooling.preview)
-    implementation(libs.androidx.compose.material3)
+    // implementation("androidx.compose.material3:material3:1.4.0")
     implementation(libs.androidx.compose.material3.adaptive.navigation.suite)
+    implementation("androidx.compose.material:material-icons-core")
+    implementation("androidx.compose.material:material-icons-extended")
+    implementation(libs.coil.compose)
+    implementation(libs.coil.network)
 
     // Serialization
     implementation(libs.kotlinx.serialization.json)
@@ -68,6 +83,7 @@ dependencies {
     implementation(libs.hilt.android)
     ksp(libs.hilt.android.compiler)
     implementation(libs.hilt.navigation.compose)
+    implementation(libs.navigation.compose)
     implementation(libs.hilt.work)
     ksp(libs.hilt.androidx.compiler)
 

@@ -22,7 +22,7 @@ def _job(**overrides):
 def test_all_fields_present():
     j = _job()
     for key in ("job_id", "experiment_id", "name", "priority", "tags",
-                "timestamp", "status", "type", "notif", "data"):
+                "timestamp", "status", "type", "poll_time", "notif", "data"):
         assert key in j
 
 
@@ -52,3 +52,17 @@ def test_data_and_notif_passed_through():
     j = _job(data=data, notif=n)
     assert j["data"] is data
     assert j["notif"] is n
+
+
+def test_poll_time_default_and_override():
+    assert _job()["poll_time"] == 0
+    assert _job(poll_time=30)["poll_time"] == 30
+
+
+def test_metrics_in_kv_component():
+    """accuracy and f1_macro live inside a kv component's data dict."""
+    metrics = {"accuracy": 0.91, "f1_macro": 0.88}
+    component = {"type": "kv", "title": "Metrics", "data": metrics}
+    j = _job(data=[component])
+    assert j["data"][0]["data"]["accuracy"] == 0.91
+    assert j["data"][0]["data"]["f1_macro"] == 0.88

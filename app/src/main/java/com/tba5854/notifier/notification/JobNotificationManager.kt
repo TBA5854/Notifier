@@ -58,18 +58,19 @@ class JobNotificationManager @Inject constructor(
         android.util.Log.d("Notif", "fire(${job.jobId}) status=${job.status} isRunning=$isRunning type=${job.type} dataSize=${job.data.size}")
         ensureChannel(job.jobId, job.name, isRunning)
 
+        val isProgress = job.type == JobType.progress
         val builder = NotificationCompat.Builder(context, channelId(job.jobId))
             .setContentTitle(notif.title)
             .setContentText(notif.body)
             .setSmallIcon(iconResFor(notif.style.icon))
             .setColor(parseColor(notif.style.color))
             .setColorized(true)
-            .setPriority(if (isRunning) NotificationCompat.PRIORITY_LOW else priorityFor(notif.style.priority))
+            .setPriority(priorityFor(notif.style.priority))
             .setOngoing(isRunning)
-            .setSilent(isRunning || notif.style.silent)
+            .setSilent(notif.style.silent)
             .setAutoCancel(!isRunning)
             .setContentIntent(detailPendingIntent(job.jobId))
-            .setOnlyAlertOnce(true)
+            .setOnlyAlertOnce(isProgress || notif.style.silent)
 
         val kvData = job.data.filterIsInstance<KvComponent>().firstOrNull()?.data
         val epoch = kvData?.get("epoch")?.content?.toIntOrNull()
@@ -81,6 +82,8 @@ class JobNotificationManager @Inject constructor(
             } else {
                 builder.setProgress(0, 0, true)
             }
+        } else {
+            builder.setProgress(0, 0, false)
         }
 
         // Expanded: body + all KV pairs line by line

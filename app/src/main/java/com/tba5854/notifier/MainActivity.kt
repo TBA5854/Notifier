@@ -7,30 +7,31 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.hilt.navigation.compose.hiltViewModel
-import com.tba5854.notifier.ui.pages.history.HistoryPage
-import com.tba5854.notifier.ui.pages.ongoing.OngoingPage
-import com.tba5854.notifier.ui.pages.settings.SettingsPage
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import com.tba5854.notifier.ui.nav.AppNavHost
+import com.tba5854.notifier.ui.nav.Screen
+import com.tba5854.notifier.ui.pages.onboarding.OnboardingPage
 import com.tba5854.notifier.ui.theme.NotifierTheme
+import com.tba5854.notifier.utils.RedisPrefs
 import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
+    @Inject lateinit var prefs: RedisPrefs
+
     private val notifPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
-    ) { /* granted or denied — proceed either way */ }
+    ) { }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -40,7 +41,12 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             NotifierTheme {
-                NotifierMainContent()
+                val savedUrl by prefs.redisUrl.collectAsState(initial = "LOADING")
+                when {
+                    savedUrl == "LOADING" -> { }
+                    savedUrl == null      -> OnboardingPage(onComplete = { })
+                    else                  -> NotifierMainContent()
+                }
             }
         }
     }
@@ -48,32 +54,41 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun NotifierMainContent() {
-    var currentDestination by rememberSaveable { mutableStateOf(AppDestinations.ONGOING) }
+    val navController = rememberNavController()
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val currentRoute = backStackEntry?.destination?.route
+
+    val bottomNavScreens = listOf(
+        NavItem(Screen.Ongoing.route,  "Ongoing",  Icons.Default.PlayArrow),
+        NavItem(Screen.History.route,  "History",  Icons.Default.DateRange),
+        NavItem(Screen.Settings.route, "Settings", Icons.Default.Settings),
+        // NavItem(Screen.Demo.route,     "Demo",     Icons.Default.Star),
+    )
+
+    val showBottomNav = currentRoute in bottomNavScreens.map { it.route }
 
     NavigationSuiteScaffold(
         navigationSuiteItems = {
-            AppDestinations.entries.forEach {
-                item(
-                    icon = { Icon(it.icon, contentDescription = it.label) },
-                    label = { Text(it.label) },
-                    selected = it == currentDestination,
-                    onClick = { currentDestination = it }
-                )
+            if (showBottomNav) {
+                bottomNavScreens.forEach { item ->
+                    item(
+                        icon = { Icon(item.icon, contentDescription = item.label) },
+                        label = { Text(item.label) },
+                        selected = currentRoute == item.route,
+                        onClick = {
+                            navController.navigate(item.route) {
+                                popUpTo(Screen.Ongoing.route) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        }
+                    )
+                }
             }
         }
     ) {
-        Scaffold(modifier = Modifier.fillMaxSize()) { _ ->
-            when (currentDestination) {
-                AppDestinations.ONGOING  -> OngoingPage(hiltViewModel())
-                AppDestinations.HISTORY  -> HistoryPage(hiltViewModel())
-                AppDestinations.SETTINGS -> SettingsPage()
-            }
-        }
+        AppNavHost(navController = navController)
     }
 }
 
-enum class AppDestinations(val label: String, val icon: ImageVector) {
-    ONGOING("Ongoing", Icons.Default.PlayArrow),
-    HISTORY("History", Icons.Default.DateRange),
-    SETTINGS("Settings", Icons.Default.Settings),
-}
+data class NavItem(val route: String, val label: String, val icon: ImageVector)

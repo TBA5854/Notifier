@@ -55,6 +55,7 @@ Custom serializer
 from .backends.base import BaseBackend
 from .backends.redis import RedisBackend
 from .backends.stdout import StdoutBackend
+from .builder import SduiBuilder
 from .components import kv, markdown, plot, table
 from .enums import ComponentStyle, ComponentType, JobStatus, JobType, NotifPriority
 from .logger import MLJobLogger
@@ -65,6 +66,8 @@ from .serializers import BaseSerializer, JsonSerializer
 __all__ = [
     # driver
     "MLJobLogger",
+    # fluent builder
+    "SduiBuilder",
     # component builders
     "kv",
     "table",
